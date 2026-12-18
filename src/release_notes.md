@@ -1,5 +1,5 @@
 ### What's Changed
 
-### Microsoft.Azure.WebJobs 3.0.47
+### Microsoft.Azure.WebJobs 3.0.48
 
-- Register ITargetScalerErrorRepository in AddCommonScaleServices and make public (#3204)
+- Configure the Application Insights token audience for Microsoft Entra authentication by setting `AADAudience` in the connection string (#3220).
