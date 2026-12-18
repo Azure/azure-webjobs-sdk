@@ -5,12 +5,55 @@ using Azure.Core;
 using System;
 using System.Collections.Generic;
 using System.Security.Authentication;
+using System.Threading;
+using System.Threading.Tasks;
+using Moq;
 using Xunit;
 
 namespace Microsoft.Azure.WebJobs.Logging.ApplicationInsights.Tests
 {
     public class TokenCredentialOptionsTests
     {
+        [Theory]
+        [InlineData("InstrumentationKey=somekey;AADAudience=https://monitor.example", "https://monitor.example/.default")]
+        [InlineData(" aadAudience = https://monitor.example/ ;InstrumentationKey=somekey", "https://monitor.example//.default")]
+        public async Task AudienceCredential_ChangesOnlyScope(string connectionString, string expectedScope)
+        {
+            using var cancellationSource = new CancellationTokenSource();
+            var cancellationToken = cancellationSource.Token;
+            var request = new TokenRequestContext(new[] { "https://monitor.azure.com//.default" }, "request-id", "claims", "tenant", isCaeEnabled: true);
+            var token = new AccessToken("test-token", DateTimeOffset.UtcNow.AddMinutes(5));
+            var innerCredential = new Mock<TokenCredential>(MockBehavior.Strict);
+            innerCredential.Setup(c => c.GetToken(It.Is<TokenRequestContext>(r => Matches(r, request, expectedScope)), cancellationToken)).Returns(token);
+            innerCredential.Setup(c => c.GetTokenAsync(It.Is<TokenRequestContext>(r => Matches(r, request, expectedScope)), cancellationToken)).Returns(new ValueTask<AccessToken>(token));
+
+            var credential = AudienceTokenCredential.ForConnectionString(innerCredential.Object, connectionString);
+
+            Assert.Equal(token, credential.GetToken(request, cancellationToken));
+            Assert.Equal(token, await credential.GetTokenAsync(request, cancellationToken));
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("InstrumentationKey=somekey;NotAADAudience=https://monitor.example")]
+        [InlineData("InstrumentationKey=somekey;AADAudience=  ")]
+        public void AudienceCredential_LeavesCredentialUnchangedWithoutAudience(string connectionString)
+        {
+            var credential = Mock.Of<TokenCredential>();
+
+            Assert.Same(credential, AudienceTokenCredential.ForConnectionString(credential, connectionString));
+        }
+
+        private static bool Matches(TokenRequestContext actual, TokenRequestContext original, string expectedScope)
+        {
+            return actual.Scopes.Length == 1
+                && actual.Scopes[0] == expectedScope
+                && actual.ParentRequestId == original.ParentRequestId
+                && actual.Claims == original.Claims
+                && actual.TenantId == original.TenantId
+                && actual.IsCaeEnabled == original.IsCaeEnabled;
+        }
+
         [Fact]
         public void TestCreateTokenCredential()
         {
