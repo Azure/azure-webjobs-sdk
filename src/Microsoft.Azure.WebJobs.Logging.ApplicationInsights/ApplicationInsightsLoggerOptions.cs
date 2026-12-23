@@ -22,6 +22,11 @@ namespace Microsoft.Azure.WebJobs.Logging.ApplicationInsights
         /// Gets or sets Application Insights connection string. If set, this will
         /// take precedence over the InstrumentationKey and overwrite it.
         /// </summary>
+        /// <remarks>
+        /// With Microsoft Entra authentication, a nonempty <c>AADAudience</c> value sets the
+        /// token scope to that value followed by <c>/.default</c>. Otherwise, the default
+        /// Application Insights scope is used.
+        /// </remarks>
         public string ConnectionString { get; set; }
 
         /// <summary>

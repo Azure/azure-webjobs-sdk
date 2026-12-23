@@ -966,13 +966,21 @@ namespace Microsoft.Azure.WebJobs.Host.UnitTests.Loggers
             }
         }
 
-        [Fact]
-        public void ManagedIdentityCredential()
+        [Theory]
+        [InlineData(null, typeof(ManagedIdentityCredential))]
+        [InlineData("InstrumentationKey=somekey", typeof(ManagedIdentityCredential))]
+        [InlineData("InstrumentationKey=somekey;AADAudience=https://monitor.example/", typeof(AudienceTokenCredential))]
+        public void ManagedIdentityCredentialConfiguration(string connectionString, Type expectedCredentialType)
         {
             var builder = new HostBuilder()
                 .ConfigureLogging(b =>
                 {
-                    b.AddApplicationInsightsWebJobs(o => { o.InstrumentationKey = "some key"; o.TokenCredentialOptions = Logging.ApplicationInsights.TokenCredentialOptions.ParseAuthenticationString($"Authorization=AAD;ClientId={Guid.NewGuid()}"); });
+                    b.AddApplicationInsightsWebJobs(o =>
+                    {
+                        o.InstrumentationKey = "some key";
+                        o.ConnectionString = connectionString;
+                        o.TokenCredentialOptions = Logging.ApplicationInsights.TokenCredentialOptions.ParseAuthenticationString($"Authorization=AAD;ClientId={Guid.NewGuid()}");
+                    });
                 });
 
             using (var host = builder.Build())
@@ -984,12 +992,14 @@ namespace Microsoft.Azure.WebJobs.Host.UnitTests.Loggers
 
                 var credentialProperty = propertyValue.GetType().GetProperty("Credential", BindingFlags.NonPublic | BindingFlags.Instance);
                 var credentialValue = credentialProperty.GetValue(propertyValue);                
-                Assert.IsType<ManagedIdentityCredential>(credentialValue);
+                Assert.IsType(expectedCredentialType, credentialValue);
             }
         }       
 
-        [Fact]
-        public void DefaultAuth()
+        [Theory]
+        [InlineData(null)]
+        [InlineData("InstrumentationKey=somekey;AADAudience=https://monitor.example/")]
+        public void DefaultAuth(string connectionString)
         {
             var builder = new HostBuilder()
                 .ConfigureLogging(b =>
@@ -997,6 +1007,7 @@ namespace Microsoft.Azure.WebJobs.Host.UnitTests.Loggers
                     b.AddApplicationInsightsWebJobs(o =>
                     {
                         o.InstrumentationKey = "some key";
+                        o.ConnectionString = connectionString;
                     });
                 });
 

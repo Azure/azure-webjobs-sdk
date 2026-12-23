@@ -321,7 +321,7 @@ namespace Microsoft.Extensions.DependencyInjection
             // Default is connection string based ingestion
             if (options.TokenCredentialOptions?.CreateTokenCredential() is TokenCredential credential)
             {
-                configuration.SetAzureTokenCredential(credential);
+                configuration.SetAzureTokenCredential(AudienceTokenCredential.ForConnectionString(credential, options.ConnectionString));
             }
 
             configuration.TelemetryChannel = channel;
